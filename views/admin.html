@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Admin - Danh sách đăng ký</title>
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif;margin:20px}
+      table{width:100%;border-collapse:collapse}
+      th,td{padding:8px;border:1px solid #ddd;text-align:left}
+      th{background:#f3f4f6}
+      .controls{margin-bottom:12px}
+      .pager{margin-top:12px}
+    </style>
+  </head>
+  <body>
+    <h1>Danh sách người đăng ký</h1>
+    <div class="controls">
+      <input id="search" placeholder="Tìm theo tên hoặc email" />
+      <button id="refresh">Tải lại</button>
+    </div>
+
+    <div id="listWrap">
+      <table>
+        <thead>
+          <tr>
+            <th>STT</th>
+            <th>Họ và tên</th>
+            <th>Email</th>
+            <th>Thời gian đăng ký</th>
+          </tr>
+        </thead>
+        <tbody id="listBody"></tbody>
+      </table>
+    </div>
+
+    <div class="pager">
+      <button id="prev">Trước</button>
+      <span id="pageInfo"></span>
+      <button id="next">Sau</button>
+    </div>
+
+    <script>
+      let page = 1;
+      const limit = 10;
+
+      function fmt(dt){
+        const d = new Date(dt);
+        const pad = n=>String(n).padStart(2,'0');
+        return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      async function load(){
+        try{
+          const res = await fetch(`/api/registrations?page=${page}&limit=${limit}`);
+          const data = await res.json();
+          const tbody = document.getElementById('listBody');
+          tbody.innerHTML = '';
+          data.items.forEach((it, idx)=>{
+            const tr = document.createElement('tr');
+            tr.innerHTML = `<td>${(page-1)*limit + idx + 1}</td><td>${it.name}</td><td>${it.email}</td><td>${fmt(it.createdAt)}</td>`;
+            tbody.appendChild(tr);
+          });
+          document.getElementById('pageInfo').textContent = `Trang ${data.page} / tổng ${Math.ceil(data.total/limit)}`;
+        }catch(err){
+          alert('Không thể tải dữ liệu');
+          console.error(err);
+        }
+      }
+
+      document.getElementById('prev').addEventListener('click', ()=>{ if(page>1){page--; load();}});
+      document.getElementById('next').addEventListener('click', ()=>{ page++; load();});
+      document.getElementById('refresh').addEventListener('click', ()=>load());
+
+      // simple search by refetching and filtering client-side
+      document.getElementById('search').addEventListener('input', async (e)=>{
+        const q = e.target.value.trim().toLowerCase();
+        if(!q){ load(); return; }
+        try{
+          // fetch first 100 items and filter (simple approach)
+          const res = await fetch(`/api/registrations?page=1&limit=100`);
+          const data = await res.json();
+          const items = data.items.filter(it=> it.name.toLowerCase().includes(q) || it.email.toLowerCase().includes(q));
+          const tbody = document.getElementById('listBody'); tbody.innerHTML='';
+          items.forEach((it, idx)=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${idx+1}</td><td>${it.name}</td><td>${it.email}</td><td>${fmt(it.createdAt)}</td>`; tbody.appendChild(tr); });
+          document.getElementById('pageInfo').textContent = `Kết quả: ${items.length}`;
+        }catch(err){ console.error(err); }
+      });
+
+      load();
+    </script>
+  </body>
+</html>
